@@ -1,1 +1,17 @@
-[]
+[
+  {
+    "id": "mq7i6z19izb4vqfp8e",
+    "plantId": "mpz5qmdor67s2wgk4nk",
+    "type": "watering",
+    "date": "2026-06-10T03:22:52.508Z",
+    "completed": true
+  },
+  {
+    "id": "mq7jkfpm4asbgleogz",
+    "plantId": "mpz5qmdor67s2wgk4nk",
+    "type": "watering",
+    "date": "2026-06-10T04:01:20.265Z",
+    "completed": true,
+    "previousValue": "2026-06-10T03:22:52.508Z"
+  }
+]

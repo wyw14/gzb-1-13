@@ -205,22 +205,25 @@ app.post('/api/plants/:id/water', (req, res) => {
     return res.status(404).json({ error: '植物不存在' });
   }
   const now = new Date().toISOString();
+  const previousValue = plants[index].lastWatering || null;
   plants[index].lastWatering = now;
   plants[index].status = 'healthy';
   writeJSON('plants.json', plants);
   
   const careRecords = readJSON('care-records.json');
+  const recordId = generateId();
   careRecords.push({
-    id: generateId(),
+    id: recordId,
     plantId: req.params.id,
     type: 'watering',
     date: now,
-    completed: true
+    completed: true,
+    previousValue
   });
   writeJSON('care-records.json', careRecords);
   
   const nextCare = calculateNextCare(plants[index]);
-  res.json({ ...plants[index], ...nextCare });
+  res.json({ ...plants[index], ...nextCare, careRecordId: recordId });
 });
 
 app.post('/api/plants/:id/fertilize', (req, res) => {
@@ -230,22 +233,63 @@ app.post('/api/plants/:id/fertilize', (req, res) => {
     return res.status(404).json({ error: '植物不存在' });
   }
   const now = new Date().toISOString();
+  const previousValue = plants[index].lastFertilizing || null;
   plants[index].lastFertilizing = now;
   plants[index].status = 'healthy';
   writeJSON('plants.json', plants);
   
   const careRecords = readJSON('care-records.json');
+  const recordId = generateId();
   careRecords.push({
-    id: generateId(),
+    id: recordId,
     plantId: req.params.id,
     type: 'fertilizing',
     date: now,
-    completed: true
+    completed: true,
+    previousValue
   });
   writeJSON('care-records.json', careRecords);
   
   const nextCare = calculateNextCare(plants[index]);
-  res.json({ ...plants[index], ...nextCare });
+  res.json({ ...plants[index], ...nextCare, careRecordId: recordId });
+});
+
+app.post('/api/plants/:id/undo', (req, res) => {
+  const { type, careRecordId } = req.body;
+  if (!type || !careRecordId) {
+    return res.status(400).json({ error: '缺少必要参数' });
+  }
+  
+  const plants = readJSON('plants.json');
+  const plantIndex = plants.findIndex(p => p.id === req.params.id);
+  if (plantIndex === -1) {
+    return res.status(404).json({ error: '植物不存在' });
+  }
+  
+  const careRecords = readJSON('care-records.json');
+  const recordIndex = careRecords.findIndex(r => r.id === careRecordId && r.plantId === req.params.id);
+  if (recordIndex === -1) {
+    return res.status(404).json({ error: '养护记录不存在' });
+  }
+  
+  const record = careRecords[recordIndex];
+  if (record.type !== type) {
+    return res.status(400).json({ error: '操作类型不匹配' });
+  }
+  
+  const previousValue = record.previousValue;
+  if (type === 'watering') {
+    plants[plantIndex].lastWatering = previousValue || plants[plantIndex].createdAt;
+  } else if (type === 'fertilizing') {
+    plants[plantIndex].lastFertilizing = previousValue || plants[plantIndex].createdAt;
+  }
+  
+  careRecords.splice(recordIndex, 1);
+  writeJSON('plants.json', plants);
+  writeJSON('care-records.json', careRecords);
+  
+  const nextCare = calculateNextCare(plants[plantIndex]);
+  res.json({ ...plants[plantIndex], ...nextCare });
 });
 
 app.get('/api/plants/:id/photos', (req, res) => {

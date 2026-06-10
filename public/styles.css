@@ -294,6 +294,59 @@ body {
   margin-top: 12px;
 }
 
+.undo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding: 8px 14px;
+  background: linear-gradient(135deg, #fff3e0, #ffe0b2);
+  border: 1px solid #ffb74d;
+  border-radius: 8px;
+  cursor: pointer;
+  animation: undoBarIn 0.3s ease;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+
+.undo-bar:hover {
+  background: linear-gradient(135deg, #ffe0b2, #ffcc80);
+  box-shadow: 0 2px 8px rgba(255, 152, 0, 0.3);
+}
+
+.undo-bar-text {
+  font-size: 13px;
+  color: #e65100;
+  font-weight: 500;
+}
+
+.undo-bar-countdown {
+  font-size: 12px;
+  color: #bf360c;
+  background: #fff;
+  border-radius: 10px;
+  padding: 1px 8px;
+  font-weight: 600;
+  min-width: 28px;
+  text-align: center;
+}
+
+.undo-bar-inline {
+  display: inline-flex;
+  margin-top: 8px;
+  padding: 5px 12px;
+}
+
+@keyframes undoBarIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .photo-timeline {
   padding: 20px;
 }

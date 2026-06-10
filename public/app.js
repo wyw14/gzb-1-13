@@ -37,6 +37,14 @@ const api = {
     const res = await fetch(`${API_BASE}/api/plants/${id}/fertilize`, { method: 'POST' });
     return res.json();
   },
+  async undoCare(id, type, careRecordId) {
+    const res = await fetch(`${API_BASE}/api/plants/${id}/undo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type, careRecordId })
+    });
+    return res.json();
+  },
   async getPhotos(plantId) {
     const res = await fetch(`${API_BASE}/api/plants/${plantId}/photos`);
     return res.json();
@@ -530,6 +538,7 @@ const PlantManagement = {
     const uploadFile = ref(null);
     const photoNote = ref('');
     const photoLoading = ref(false);
+    const undoInfo = reactive({});
 
     const formData = reactive({
       name: '',
@@ -669,10 +678,48 @@ const PlantManagement = {
       }
     };
 
+    const showUndo = (plantId, type, careRecordId) => {
+      if (undoInfo[plantId]) {
+        clearTimeout(undoInfo[plantId].timer);
+      }
+      undoInfo[plantId] = {
+        type,
+        careRecordId,
+        countdown: 5,
+        timer: null
+      };
+      const tick = () => {
+        undoInfo[plantId].countdown--;
+        if (undoInfo[plantId].countdown <= 0) {
+          clearTimeout(undoInfo[plantId].timer);
+          delete undoInfo[plantId];
+        } else {
+          undoInfo[plantId].timer = setTimeout(tick, 1000);
+        }
+      };
+      undoInfo[plantId].timer = setTimeout(tick, 1000);
+    };
+
+    const handleUndo = async (plantId) => {
+      const info = undoInfo[plantId];
+      if (!info) return;
+      try {
+        clearTimeout(info.timer);
+        await api.undoCare(plantId, info.type, info.careRecordId);
+        const typeLabel = info.type === 'watering' ? '浇水' : '施肥';
+        ElMessage.success(`已撤销${typeLabel}操作`);
+        delete undoInfo[plantId];
+        loadPlants();
+      } catch (e) {
+        ElMessage.error('撤销失败');
+      }
+    };
+
     const handleWater = async (plant) => {
       try {
-        await api.waterPlant(plant.id);
+        const result = await api.waterPlant(plant.id);
         ElMessage.success(`已记录 ${plant.name} 的浇水`);
+        showUndo(plant.id, 'watering', result.careRecordId);
         loadPlants();
       } catch (e) {
         ElMessage.error('操作失败');
@@ -681,8 +728,9 @@ const PlantManagement = {
 
     const handleFertilize = async (plant) => {
       try {
-        await api.fertilizePlant(plant.id);
+        const result = await api.fertilizePlant(plant.id);
         ElMessage.success(`已记录 ${plant.name} 的施肥`);
+        showUndo(plant.id, 'fertilizing', result.careRecordId);
         loadPlants();
       } catch (e) {
         ElMessage.error('操作失败');
@@ -797,6 +845,8 @@ const PlantManagement = {
       handleDelete,
       handleWater,
       handleFertilize,
+      handleUndo,
+      undoInfo,
       getPlantStatus,
       getStatusText,
       getDifficultyLabel,
@@ -886,6 +936,10 @@ const PlantManagement = {
                       </el-dropdown-menu>
                     </template>
                   </el-dropdown>
+                </div>
+                <div v-if="undoInfo[plant.id]" class="undo-bar" @click="handleUndo(plant.id)">
+                  <span class="undo-bar-text">撤销{{ undoInfo[plant.id].type === 'watering' ? '浇水' : '施肥' }}</span>
+                  <span class="undo-bar-countdown">{{ undoInfo[plant.id].countdown }}s</span>
                 </div>
               </div>
             </div>
@@ -1037,12 +1091,51 @@ const NotificationPage = {
   emits: ['refresh'],
   setup(props, { emit }) {
     const loading = ref(false);
+    const undoInfo = reactive({});
+
+    const showUndo = (plantId, type, careRecordId) => {
+      if (undoInfo[plantId]) {
+        clearTimeout(undoInfo[plantId].timer);
+      }
+      undoInfo[plantId] = {
+        type,
+        careRecordId,
+        countdown: 5,
+        timer: null
+      };
+      const tick = () => {
+        undoInfo[plantId].countdown--;
+        if (undoInfo[plantId].countdown <= 0) {
+          clearTimeout(undoInfo[plantId].timer);
+          delete undoInfo[plantId];
+        } else {
+          undoInfo[plantId].timer = setTimeout(tick, 1000);
+        }
+      };
+      undoInfo[plantId].timer = setTimeout(tick, 1000);
+    };
+
+    const handleUndo = async (plantId) => {
+      const info = undoInfo[plantId];
+      if (!info) return;
+      try {
+        clearTimeout(info.timer);
+        await api.undoCare(plantId, info.type, info.careRecordId);
+        const typeLabel = info.type === 'watering' ? '浇水' : '施肥';
+        ElMessage.success(`已撤销${typeLabel}操作`);
+        delete undoInfo[plantId];
+        emit('refresh');
+      } catch (e) {
+        ElMessage.error('撤销失败');
+      }
+    };
 
     const handleWater = async (notification) => {
       try {
         loading.value = true;
-        await api.waterPlant(notification.plantId);
+        const result = await api.waterPlant(notification.plantId);
         ElMessage.success('浇水完成');
+        showUndo(notification.plantId, 'watering', result.careRecordId);
         emit('refresh');
       } catch (e) {
         ElMessage.error('操作失败');
@@ -1054,8 +1147,9 @@ const NotificationPage = {
     const handleFertilize = async (notification) => {
       try {
         loading.value = true;
-        await api.fertilizePlant(notification.plantId);
+        const result = await api.fertilizePlant(notification.plantId);
         ElMessage.success('施肥完成');
+        showUndo(notification.plantId, 'fertilizing', result.careRecordId);
         emit('refresh');
       } catch (e) {
         ElMessage.error('操作失败');
@@ -1092,6 +1186,8 @@ const NotificationPage = {
       groupedNotifications,
       handleWater,
       handleFertilize,
+      handleUndo,
+      undoInfo,
       getNotificationClass,
       getNotificationIcon,
       formatDate
@@ -1115,15 +1211,18 @@ const NotificationPage = {
           </h3>
           <div v-for="notification in group.items" :key="notification.id" 
                class="notification-item" 
-               :class="getNotificationClass(notification)"
-               v-loading="loading">
+               :class="getNotificationClass(notification)">
             <div class="notification-icon">{{ getNotificationIcon(notification) }}</div>
             <div class="notification-content">
               <div class="notification-title">{{ notification.message }}</div>
               <div class="notification-desc">{{ notification.plantName }} - {{ notification.type === 'watering' ? '浇水' : '施肥' }}</div>
               <div class="notification-time">{{ formatDate(notification.date) }}</div>
+              <div v-if="undoInfo[notification.plantId]" class="undo-bar undo-bar-inline" @click="handleUndo(notification.plantId)">
+                <span class="undo-bar-text">撤销{{ undoInfo[notification.plantId].type === 'watering' ? '浇水' : '施肥' }}</span>
+                <span class="undo-bar-countdown">{{ undoInfo[notification.plantId].countdown }}s</span>
+              </div>
             </div>
-            <div>
+            <div v-loading="loading">
               <el-button v-if="notification.type === 'watering'" type="primary" @click="handleWater(notification)">
                 立即浇水
               </el-button>
