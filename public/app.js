@@ -1093,11 +1093,12 @@ const NotificationPage = {
     const loading = ref(false);
     const undoInfo = reactive({});
 
-    const showUndo = (plantId, type, careRecordId) => {
+    const showUndo = (plantId, plantName, type, careRecordId) => {
       if (undoInfo[plantId]) {
         clearTimeout(undoInfo[plantId].timer);
       }
       undoInfo[plantId] = {
+        plantName,
         type,
         careRecordId,
         countdown: 5,
@@ -1135,7 +1136,7 @@ const NotificationPage = {
         loading.value = true;
         const result = await api.waterPlant(notification.plantId);
         ElMessage.success('浇水完成');
-        showUndo(notification.plantId, 'watering', result.careRecordId);
+        showUndo(notification.plantId, notification.plantName, 'watering', result.careRecordId);
         emit('refresh');
       } catch (e) {
         ElMessage.error('操作失败');
@@ -1149,7 +1150,7 @@ const NotificationPage = {
         loading.value = true;
         const result = await api.fertilizePlant(notification.plantId);
         ElMessage.success('施肥完成');
-        showUndo(notification.plantId, 'fertilizing', result.careRecordId);
+        showUndo(notification.plantId, notification.plantName, 'fertilizing', result.careRecordId);
         emit('refresh');
       } catch (e) {
         ElMessage.error('操作失败');
@@ -1170,6 +1171,8 @@ const NotificationPage = {
       return '🌾';
     };
 
+    const undoList = computed(() => Object.entries(undoInfo).map(([plantId, info]) => ({ plantId, ...info })));
+
     const groupedNotifications = computed(() => {
       const overdue = props.notifications.filter(n => n.isOverdue);
       const today = props.notifications.filter(n => !n.isOverdue && getDaysDiff(n.date) <= 1);
@@ -1188,6 +1191,7 @@ const NotificationPage = {
       handleFertilize,
       handleUndo,
       undoInfo,
+      undoList,
       getNotificationClass,
       getNotificationIcon,
       formatDate
@@ -1197,6 +1201,15 @@ const NotificationPage = {
     <div>
       <div class="page-header">
         <h1 class="page-title">🔔 养护提醒</h1>
+      </div>
+
+      <div v-if="undoList.length > 0" style="margin-bottom: 16px;">
+        <div v-for="item in undoList" :key="item.plantId"
+             class="undo-bar undo-bar-page"
+             @click="handleUndo(item.plantId)">
+          <span class="undo-bar-text">撤销「{{ item.plantName }}」的{{ item.type === 'watering' ? '浇水' : '施肥' }}</span>
+          <span class="undo-bar-countdown">{{ item.countdown }}s</span>
+        </div>
       </div>
 
       <div v-if="notifications.length === 0" class="empty-state">
@@ -1217,10 +1230,6 @@ const NotificationPage = {
               <div class="notification-title">{{ notification.message }}</div>
               <div class="notification-desc">{{ notification.plantName }} - {{ notification.type === 'watering' ? '浇水' : '施肥' }}</div>
               <div class="notification-time">{{ formatDate(notification.date) }}</div>
-              <div v-if="undoInfo[notification.plantId]" class="undo-bar undo-bar-inline" @click="handleUndo(notification.plantId)">
-                <span class="undo-bar-text">撤销{{ undoInfo[notification.plantId].type === 'watering' ? '浇水' : '施肥' }}</span>
-                <span class="undo-bar-countdown">{{ undoInfo[notification.plantId].countdown }}s</span>
-              </div>
             </div>
             <div v-loading="loading">
               <el-button v-if="notification.type === 'watering'" type="primary" @click="handleWater(notification)">
